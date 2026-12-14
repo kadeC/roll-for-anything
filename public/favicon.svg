@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <polygon points="32,4 58,19 58,45 32,60 6,45 6,19" fill="#D94826" stroke="#231D17" stroke-width="3" stroke-linejoin="round"/>
+  <polygon points="32,4 58,19 32,32 6,19" fill="#EA6542" opacity="0.7"/>
+  <polygon points="32,32 58,45 32,60 6,45" fill="#A83217" opacity="0.45"/>
+  <polygon points="32,14 48,42 16,42" fill="none" stroke="#FAF6EE" stroke-width="2" stroke-linejoin="round" opacity="0.85"/>
+  <text x="32" y="38" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="800" font-size="16" fill="#FAF6EE">20</text>
+</svg>
