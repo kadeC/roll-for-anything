@@ -1,5 +1,5 @@
 import './styles.css';
-import QRCode from 'qrcode';
+import { renderSVG } from 'uqr';
 import {
   evaluateRoll,
   formatExtraFaceLabel,
@@ -1160,10 +1160,10 @@ async function openShareDialog(): Promise<void> {
   el.shareUrlInput.value = shareUrl;
 
   try {
-    const svg = await QRCode.toString(shareUrl, {
-      type: 'svg',
-      margin: 1,
-      color: { dark: '#231D17', light: '#FFFFFF' },
+    const svg = renderSVG(shareUrl, {
+      border: 1,
+      blackColor: '#231D17',
+      whiteColor: '#FFFFFF',
     });
     el.shareQrContainer.innerHTML = svg;
   } catch {
