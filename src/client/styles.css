@@ -281,17 +281,23 @@ html {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  transition: background-color 280ms ease;
 }
 
 body {
   margin: 0;
   min-height: 100dvh;
-  background-color: var(--bg);
+  background-color: transparent;
   position: relative;
+  isolation: isolate;
   overflow-x: hidden;
-  transition:
-    background-color 280ms ease,
-    color 240ms ease;
+  transition: color 240ms ease;
+}
+
+.party-bar,
+.app-shell {
+  position: relative;
+  z-index: 1;
 }
 
 /* ==========================================================================
@@ -301,7 +307,7 @@ body {
 .ambient-backdrop {
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: 0;
   pointer-events: none;
   overflow: hidden;
 }
@@ -321,27 +327,30 @@ body {
   background-size: 180px 180px;
 }
 
-/* 1. Ambient Silk */
+/* 1. Ambient Silk — layered studio color washes */
 :root[data-bg='ambient-silk'] .ambient-wash {
+  opacity: 1;
   background:
-    radial-gradient(ellipse 60% 48% at 10% 6%, var(--ambient-a), transparent 68%),
-    radial-gradient(ellipse 52% 46% at 92% 16%, var(--ambient-b), transparent 64%),
-    radial-gradient(ellipse 70% 50% at 50% 100%, var(--ambient-c), transparent 70%);
+    radial-gradient(ellipse 68% 55% at 8% 8%, var(--ambient-a), transparent 65%),
+    radial-gradient(ellipse 60% 52% at 94% 14%, var(--ambient-b), transparent 62%),
+    radial-gradient(ellipse 76% 56% at 50% 102%, var(--ambient-c), transparent 68%);
 }
 :root[data-bg='ambient-silk'] .ambient-pattern {
   opacity: 0;
 }
 
-/* 2. Candlelight Hearth */
+/* 2. Candlelight Hearth — warm glowing horizon for dinner & game nights */
 :root[data-bg='candlelight-hearth'] .ambient-wash {
+  opacity: 1;
   background:
-    radial-gradient(ellipse 85% 58% at 50% 105%, rgba(235, 146, 52, 0.24), transparent 72%),
-    radial-gradient(ellipse 50% 42% at 22% 85%, rgba(217, 72, 38, 0.16), transparent 68%),
-    radial-gradient(ellipse 55% 40% at 82% 82%, var(--ambient-a), transparent 66%);
+    radial-gradient(ellipse 92% 62% at 50% 108%, rgba(236, 146, 46, 0.34), transparent 70%),
+    radial-gradient(ellipse 58% 48% at 18% 92%, rgba(217, 72, 38, 0.24), transparent 66%),
+    radial-gradient(ellipse 58% 46% at 84% 88%, rgba(229, 168, 52, 0.24), transparent 64%),
+    radial-gradient(ellipse 70% 38% at 50% 0%, rgba(18, 12, 8, 0.08), transparent 70%);
 }
 @media (prefers-reduced-motion: no-preference) {
   :root[data-bg='candlelight-hearth'] .ambient-wash {
-    animation: hearth-breathe 12s ease-in-out infinite alternate;
+    animation: hearth-breathe 9s ease-in-out infinite alternate;
   }
 }
 @keyframes hearth-breathe {
@@ -360,29 +369,31 @@ body {
 
 /* 3. Topographic Map Contours (Organic adventure-map curves, never grid lines) */
 :root[data-bg='topographic-contours'] .ambient-wash {
+  opacity: 1;
   background:
-    radial-gradient(ellipse 62% 50% at 14% 10%, var(--ambient-a), transparent 66%),
-    radial-gradient(ellipse 58% 50% at 88% 86%, var(--ambient-c), transparent 66%);
+    radial-gradient(ellipse 64% 52% at 12% 10%, var(--ambient-a), transparent 65%),
+    radial-gradient(ellipse 60% 52% at 90% 88%, var(--ambient-c), transparent 65%);
 }
 :root[data-bg='topographic-contours'] .ambient-pattern {
-  opacity: var(--pattern-opacity);
+  opacity: calc(var(--pattern-opacity) * 2.15);
   filter: invert(var(--pattern-invert));
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480' viewBox='0 0 480 480' fill='none' stroke='%23231D17' stroke-width='1.15'%3E%3Cpath d='M-40 120 C 60 60, 140 190, 250 130 C 350 75, 410 155, 520 110'/%3E%3Cpath d='M-40 175 C 70 115, 160 235, 265 178 C 360 128, 425 205, 520 160'/%3E%3Cpath d='M-40 235 C 85 180, 175 288, 280 232 C 370 185, 435 258, 520 218'/%3E%3Cpath d='M-40 315 C 65 268, 170 365, 290 308 C 385 262, 445 330, 520 295'/%3E%3Cpath d='M-40 395 C 75 352, 190 432, 305 385 C 395 348, 450 405, 520 375'/%3E%3Cpath d='M65 40 C 125 18, 175 58, 145 96 C 118 128, 42 108, 40 72 C 38 52, 48 46, 65 40 Z'/%3E%3Cpath d='M328 292 C 378 272, 428 310, 408 352 C 388 394, 312 382, 302 342 C 296 318, 308 300, 328 292 Z'/%3E%3C/svg%3E");
-  background-size: 480px 480px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480' viewBox='0 0 480 480' fill='none' stroke='%23231D17' stroke-width='1.35'%3E%3Cpath d='M-40 120 C 60 60, 140 190, 250 130 C 350 75, 410 155, 520 110'/%3E%3Cpath d='M-40 175 C 70 115, 160 235, 265 178 C 360 128, 425 205, 520 160'/%3E%3Cpath d='M-40 235 C 85 180, 175 288, 280 232 C 370 185, 435 258, 520 218'/%3E%3Cpath d='M-40 315 C 65 268, 170 365, 290 308 C 385 262, 445 330, 520 295'/%3E%3Cpath d='M-40 395 C 75 352, 190 432, 305 385 C 395 348, 450 405, 520 375'/%3E%3Cpath d='M65 40 C 125 18, 175 58, 145 96 C 118 128, 42 108, 40 72 C 38 52, 48 46, 65 40 Z'/%3E%3Cpath d='M82 54 C 114 42, 142 62, 126 84 C 112 100, 68 90, 66 72 C 65 60, 72 58, 82 54 Z'/%3E%3Cpath d='M328 292 C 378 272, 428 310, 408 352 C 388 394, 312 382, 302 342 C 296 318, 308 300, 328 292 Z'/%3E%3C/svg%3E");
+  background-size: 460px 460px;
 }
 
-/* 4. Celestial Arcs (Subtle architectural compass geometry) */
+/* 4. Celestial Arcs (Architectural astrolabe & compass geometry) */
 :root[data-bg='celestial-linen'] .ambient-wash {
+  opacity: 1;
   background:
-    radial-gradient(circle at 78% 18%, var(--ambient-a), transparent 52%),
-    radial-gradient(circle at 18% 84%, var(--ambient-b), transparent 56%);
+    radial-gradient(circle at 24% 22%, var(--ambient-a), transparent 54%),
+    radial-gradient(circle at 80% 78%, var(--ambient-b), transparent 56%);
 }
 :root[data-bg='celestial-linen'] .ambient-pattern {
-  opacity: calc(var(--pattern-opacity) * 1.15);
+  opacity: calc(var(--pattern-opacity) * 2.35);
   filter: invert(var(--pattern-invert));
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='720' height='720' viewBox='0 0 720 720' fill='none' stroke='%23231D17' stroke-width='1'%3E%3Ccircle cx='540' cy='180' r='110' stroke-dasharray='4 8'/%3E%3Ccircle cx='540' cy='180' r='210'/%3E%3Ccircle cx='540' cy='180' r='340' stroke-dasharray='2 10'/%3E%3Ccircle cx='140' cy='580' r='160'/%3E%3Ccircle cx='140' cy='580' r='290' stroke-dasharray='6 8'/%3E%3Cline x1='540' y1='0' x2='540' y2='720' stroke-dasharray='2 12' opacity='0.5'/%3E%3Cline x1='0' y1='180' x2='720' y2='180' stroke-dasharray='2 12' opacity='0.5'/%3E%3C/svg%3E");
-  background-size: 720px 720px;
-  background-position: right top;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='680' height='680' viewBox='0 0 680 680' fill='none' stroke='%23231D17' stroke-width='1.2'%3E%3Ccircle cx='220' cy='200' r='96' stroke-dasharray='4 7'/%3E%3Ccircle cx='220' cy='200' r='186'/%3E%3Ccircle cx='220' cy='200' r='296' stroke-dasharray='2 9'/%3E%3Ccircle cx='540' cy='500' r='135'/%3E%3Ccircle cx='540' cy='500' r='245' stroke-dasharray='6 8'/%3E%3Cline x1='220' y1='0' x2='220' y2='680' stroke-dasharray='3 11' opacity='0.55'/%3E%3Cline x1='0' y1='200' x2='680' y2='200' stroke-dasharray='3 11' opacity='0.55'/%3E%3C/svg%3E");
+  background-size: 680px 680px;
+  background-position: left top;
 }
 
 /* 5. Minimal Matte */
@@ -1902,8 +1913,8 @@ body {
 }
 
 .studio-drawer::backdrop {
-  background-color: rgba(12, 10, 8, 0.28);
-  backdrop-filter: blur(2px);
+  background-color: rgba(12, 10, 8, 0.14);
+  backdrop-filter: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
