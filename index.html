@@ -1,14 +1,15 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="walnut-atelier" data-bg="ambient-silk" data-color-mode="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
     <title>Roll For Anything — Tabletop Decision Dice &amp; Party Roller</title>
     <meta
       name="description"
       content="Roll polyhedral dice for dinner, drinks, sandwiches, or any group decision. Roll virtual animated dice or physical dice in person, solo or in a Jackbox-style party session."
     />
-    <meta name="theme-color" content="#1C3A2E" />
+    <meta name="theme-color" content="#FAF6EE" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -16,29 +17,56 @@
       href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <script>
+      // Prevent flash of un-themed content before module script executes
+      try {
+        var raw = localStorage.getItem('rfa_appearance_v2');
+        if (raw) {
+          var cfg = JSON.parse(raw);
+          var darkThemes = { 'obsidian-lounge': 1, 'midnight-speakeasy': 1 };
+          if (cfg.theme) {
+            document.documentElement.dataset.theme = cfg.theme;
+            var mode = darkThemes[cfg.theme] ? 'dark' : 'light';
+            document.documentElement.dataset.colorMode = mode;
+            document.documentElement.style.colorScheme = mode;
+          }
+          if (cfg.background) {
+            document.documentElement.dataset.bg = cfg.background;
+          }
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
+    <!-- Atmospheric Backdrop Canvas (swapped smoothly by data-bg & data-theme) -->
+    <div class="ambient-backdrop" aria-hidden="true">
+      <div class="ambient-wash"></div>
+      <div class="ambient-pattern"></div>
+      <div class="ambient-grain"></div>
+    </div>
+
     <a class="skip-link" href="#main-content">Skip to main content</a>
 
     <header class="site-header">
       <div class="header-inner">
         <a href="/" class="brand" id="brand-home-link" aria-label="Roll For Anything home">
           <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 40 40" width="32" height="32" fill="none">
+            <svg viewBox="0 0 40 40" width="34" height="34" fill="none">
               <polygon
                 points="20,2 36,11 36,29 20,38 4,29 4,11"
-                fill="#D94826"
-                stroke="#231D17"
-                stroke-width="2"
+                fill="var(--accent)"
+                stroke="var(--ink)"
+                stroke-width="1.8"
                 stroke-linejoin="round"
               />
-              <polygon points="20,2 36,11 20,20 4,11" fill="#F07352" opacity="0.55" />
+              <polygon points="20,2 36,11 20,20 4,11" fill="#ffffff" opacity="0.22" />
               <polygon
                 points="20,9 30,27 10,27"
                 fill="none"
-                stroke="#FAF6EE"
-                stroke-width="1.6"
+                stroke="var(--accent-ink)"
+                stroke-width="1.5"
                 stroke-linejoin="round"
+                opacity="0.9"
               />
               <text
                 x="20"
@@ -47,7 +75,7 @@
                 font-family="JetBrains Mono, monospace"
                 font-weight="700"
                 font-size="9.5"
-                fill="#FAF6EE"
+                fill="var(--accent-ink)"
               >
                 20
               </text>
@@ -60,9 +88,19 @@
         </a>
 
         <nav class="header-actions" aria-label="Session controls">
-          <button type="button" class="btn btn-ghost btn-sm" id="btn-sound-toggle" aria-pressed="false" title="Toggle dice sound effects">
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm"
+            id="btn-sound-toggle"
+            aria-pressed="false"
+            title="Toggle dice sound effects"
+          >
             <span class="btn-icon" id="sound-icon" aria-hidden="true">🔊</span>
             <span class="btn-label-hide-sm">Sound</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm btn-studio" id="btn-open-studio">
+            <span class="studio-dot" id="studio-dot" aria-hidden="true"></span>
+            <span>Studio</span>
           </button>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-open-templates">
             Templates
@@ -218,7 +256,7 @@
             <div class="tray-top-bar">
               <div class="tray-die-callout">
                 <span class="tray-die-badge" id="tray-die-badge">d6</span>
-                <span class="tray-die-desc" id="tray-die-desc">6-Sided Cube · 4 options</span>
+                <span class="tray-die-desc" id="tray-die-desc">6-Sided Cube · 6 options</span>
               </div>
 
               <div class="segmented-control segmented-dark" role="group" aria-label="Roll mode">
@@ -243,17 +281,20 @@
               </div>
             </div>
 
-            <!-- Green Felt Dice Arena -->
+            <!-- Felt Dice Arena -->
             <div class="felt-arena" id="felt-arena">
+              <div class="felt-inlay" aria-hidden="true"></div>
+
               <div class="dice-stage" id="dice-stage" aria-live="polite">
+                <div class="dice-impact-ring" id="dice-impact-ring" aria-hidden="true"></div>
                 <div class="dice-shadow" id="dice-shadow" aria-hidden="true"></div>
                 <div class="dice-actor" id="dice-actor"></div>
               </div>
 
               <!-- Outcome Banner inside the tray -->
               <div class="outcome-banner" id="outcome-banner" hidden>
-                <span class="outcome-kicker" id="outcome-kicker">Rolled a 4 on d6</span>
-                <strong class="outcome-winner" id="outcome-winner">Ramen Shop</strong>
+                <span class="outcome-kicker" id="outcome-kicker"></span>
+                <strong class="outcome-winner" id="outcome-winner"></strong>
                 <span class="outcome-meta" id="outcome-meta"></span>
               </div>
 
@@ -292,6 +333,13 @@
               <p class="guest-tray-hint" id="guest-tray-hint" hidden>
                 Add options on the board — the host will roll the die live for everyone!
               </p>
+
+              <!-- Subtle Studio Shortcut on Tray Floor -->
+              <button type="button" class="tray-customize-link" id="btn-tray-customize">
+                <span id="tray-dice-style-label">Classic RPG Set</span>
+                <span aria-hidden="true">·</span>
+                <span>Customize Dice &amp; Vibe</span>
+              </button>
             </div>
           </div>
 
@@ -316,6 +364,98 @@
         </section>
       </div>
     </main>
+
+    <!-- DIALOG: Studio Customizer (Themes, Atmospheric Backgrounds & Custom Dice Forge) -->
+    <dialog id="studio-dialog" class="modal-dialog studio-drawer" closedby="any" aria-labelledby="studio-dialog-title">
+      <div class="dialog-surface studio-surface">
+        <div class="dialog-header studio-header">
+          <div>
+            <span class="studio-kicker">Tabletop Studio</span>
+            <h2 id="studio-dialog-title" class="dialog-title">Themes, Backdrops &amp; Dice</h2>
+          </div>
+          <button type="button" class="dialog-close" data-close-dialog aria-label="Close studio">✕</button>
+        </div>
+
+        <div class="studio-body">
+          <!-- Interactive Live Die Preview Stage -->
+          <section class="studio-preview-card" aria-label="Live custom dice preview">
+            <button type="button" class="studio-preview-stage" id="studio-preview-btn" title="Click to test roll preview die">
+              <div class="studio-preview-die" id="studio-preview-die"></div>
+              <span class="studio-preview-hint">Tap die to test-roll</span>
+            </button>
+            <div class="studio-die-switcher" id="studio-die-switcher" role="group" aria-label="Preview die shape"></div>
+          </section>
+
+          <!-- Section 1: Table Themes -->
+          <section class="studio-section" aria-labelledby="studio-themes-heading">
+            <h3 id="studio-themes-heading" class="studio-section-title">Table Theme</h3>
+            <div class="studio-theme-grid" id="studio-theme-grid" role="radiogroup" aria-label="Select table theme"></div>
+          </section>
+
+          <!-- Section 2: Atmospheric Backgrounds -->
+          <section class="studio-section" aria-labelledby="studio-bg-heading">
+            <h3 id="studio-bg-heading" class="studio-section-title">Ambient Backdrop</h3>
+            <div class="studio-bg-grid" id="studio-bg-grid" role="radiogroup" aria-label="Select background atmosphere"></div>
+          </section>
+
+          <!-- Section 3: Dice Style & Custom Forge -->
+          <section class="studio-section" aria-labelledby="studio-dice-heading">
+            <h3 id="studio-dice-heading" class="studio-section-title">Dice Set &amp; Material</h3>
+            <div class="studio-dice-grid" id="studio-dice-grid" role="radiogroup" aria-label="Select dice material style"></div>
+
+            <!-- Custom Dice Forge Controls (shown when 'custom' is selected) -->
+            <div class="custom-forge-panel" id="custom-forge-panel" hidden>
+              <div class="forge-row">
+                <span class="forge-label">Die Color</span>
+                <div class="forge-swatches" id="forge-swatches"></div>
+                <label class="forge-color-picker" title="Pick any custom hex color">
+                  <span class="visually-hidden">Custom die color</span>
+                  <input type="color" id="forge-color-input" value="#2D6F6B" />
+                  <span class="forge-color-hex" id="forge-color-hex">#2D6F6B</span>
+                </label>
+              </div>
+
+              <div class="forge-row">
+                <span class="forge-label">Engraving Ink</span>
+                <div class="segmented-control segmented-sm" role="group" aria-label="Custom dice ink color">
+                  <button type="button" class="seg-btn" data-ink="auto" aria-pressed="true">Auto</button>
+                  <button type="button" class="seg-btn" data-ink="light" aria-pressed="false">Cream</button>
+                  <button type="button" class="seg-btn" data-ink="dark" aria-pressed="false">Ink</button>
+                  <button type="button" class="seg-btn" data-ink="gold" aria-pressed="false">Gold</button>
+                </div>
+              </div>
+
+              <div class="forge-row">
+                <span class="forge-label">Surface Finish</span>
+                <div class="segmented-control segmented-sm" role="group" aria-label="Custom dice surface finish">
+                  <button type="button" class="seg-btn" data-finish="matte" aria-pressed="false">Matte</button>
+                  <button type="button" class="seg-btn" data-finish="satin" aria-pressed="true">Satin</button>
+                  <button type="button" class="seg-btn" data-finish="metallic" aria-pressed="false">Metallic</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- d6 Face Toggle -->
+            <div class="forge-row forge-row-standalone">
+              <span class="forge-label">6-Sided Die Faces</span>
+              <div class="segmented-control segmented-sm" role="group" aria-label="6-sided die face style">
+                <button type="button" class="seg-btn" id="btn-d6-pips" aria-pressed="true">Classic Pips</button>
+                <button type="button" class="seg-btn" id="btn-d6-numerals" aria-pressed="false">Numerals</button>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="studio-footer">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-reset-appearance">
+            Reset Defaults
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" data-close-dialog>
+            Done
+          </button>
+        </div>
+      </div>
+    </dialog>
 
     <!-- DIALOG: Start a Party Session -->
     <dialog id="start-party-dialog" class="modal-dialog" closedby="any" aria-labelledby="start-party-title">

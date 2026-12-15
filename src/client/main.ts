@@ -18,6 +18,11 @@ import type {
   RoomState,
   TemplateCategory,
 } from '../shared/types';
+import {
+  applyAppearanceToDocument,
+  loadAppearance,
+  type AppearanceSettings,
+} from './appearance';
 import { renderDieSvg } from './dice-svg';
 import {
   clearPartyCredentials,
@@ -26,6 +31,7 @@ import {
   savePartyCredentials,
 } from './party-client';
 import { soundEngine } from './sound';
+import { initStudioCustomizer } from './studio-ui';
 
 // Modern Web Guidance: conditionally load Popover polyfill only when native support is missing
 if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
@@ -48,6 +54,8 @@ const el = {
   sessionModeLabel: document.getElementById('session-mode-label') as HTMLElement,
   btnSoundToggle: document.getElementById('btn-sound-toggle') as HTMLButtonElement,
   soundIcon: document.getElementById('sound-icon') as HTMLElement,
+  btnOpenStudio: document.getElementById('btn-open-studio') as HTMLButtonElement,
+  btnTrayCustomize: document.getElementById('btn-tray-customize') as HTMLButtonElement,
   btnOpenTemplates: document.getElementById('btn-open-templates') as HTMLButtonElement,
   btnOpenJoin: document.getElementById('btn-open-join') as HTMLButtonElement,
   btnStartParty: document.getElementById('btn-start-party') as HTMLButtonElement,
@@ -134,6 +142,7 @@ const el = {
 };
 
 // --- App State ---
+let appearance: AppearanceSettings = loadAppearance();
 let soloState: SoloBoardState = loadSoloState();
 let partyState: RoomState | null = null;
 let partyYou: { clientId: string; name: string; isHost: boolean } | null = null;
@@ -375,6 +384,7 @@ function playRollAnimation(outcome: RollOutcome): void {
     el.diceActor.innerHTML = renderDieSvg(outcome.dieType, outcome.rolledNumber, {
       highlight:
         outcome.status === 'option' ? 'winner' : outcome.status === 'wild' ? 'wild' : 'reroll',
+      appearance,
     });
     soundEngine.playLand(outcome.status);
     renderOutcomeBanner(outcome);
@@ -401,7 +411,7 @@ function playRollAnimation(outcome: RollOutcome): void {
   activeShuffleInterval = window.setInterval(() => {
     ticks += 1;
     const tempVal = rollSecureInt(1, outcome.dieSides);
-    el.diceActor.innerHTML = renderDieSvg(outcome.dieType, tempVal);
+    el.diceActor.innerHTML = renderDieSvg(outcome.dieType, tempVal, { appearance });
     if (ticks >= maxTicks && activeShuffleInterval !== null) {
       window.clearInterval(activeShuffleInterval);
       activeShuffleInterval = null;
@@ -420,6 +430,7 @@ function playRollAnimation(outcome: RollOutcome): void {
     el.diceActor.innerHTML = renderDieSvg(outcome.dieType, outcome.rolledNumber, {
       highlight:
         outcome.status === 'option' ? 'winner' : outcome.status === 'wild' ? 'wild' : 'reroll',
+      appearance,
     });
 
     soundEngine.playLand(outcome.status);
@@ -701,7 +712,7 @@ function renderTray(): void {
           ? 'wild'
           : 'reroll'
       : null;
-    el.diceActor.innerHTML = renderDieSvg(die.type, displayFace, { highlight });
+    el.diceActor.innerHTML = renderDieSvg(die.type, displayFace, { highlight, appearance });
   }
 
   renderOutcomeBanner(cat.result);
@@ -1481,8 +1492,18 @@ function bindEvents(): void {
 
 // --- Bootstrap ---
 function init(): void {
+  applyAppearanceToDocument(appearance);
   setupDialogs();
   populateTemplatesDialog();
+  const studio = initStudioCustomizer({
+    getAppearance: () => appearance,
+    setAppearance: (next) => {
+      appearance = next;
+      renderTray();
+    },
+  });
+  el.btnOpenStudio.addEventListener('click', () => studio.open());
+  el.btnTrayCustomize.addEventListener('click', () => studio.open());
   bindEvents();
   render();
 
