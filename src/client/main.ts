@@ -23,6 +23,7 @@ import {
   loadAppearance,
   type AppearanceSettings,
 } from './appearance';
+import { initAmbientCanvas } from './canvas-bg';
 import { renderDieSvg } from './dice-svg';
 import {
   clearPartyCredentials,
@@ -51,10 +52,14 @@ interface SoloBoardState {
 
 // --- DOM References ---
 const el = {
+  ambientCanvas: document.getElementById('ambient-canvas') as HTMLCanvasElement | null,
+  siteHeader: document.getElementById('site-header') as HTMLElement,
   sessionModeLabel: document.getElementById('session-mode-label') as HTMLElement,
   btnSoundToggle: document.getElementById('btn-sound-toggle') as HTMLButtonElement,
-  soundIcon: document.getElementById('sound-icon') as HTMLElement,
+  soundIconOn: document.getElementById('sound-icon-on') as unknown as SVGElement,
+  soundIconOff: document.getElementById('sound-icon-off') as unknown as SVGElement,
   btnOpenStudio: document.getElementById('btn-open-studio') as HTMLButtonElement,
+  btnOpenShortcuts: document.getElementById('btn-open-shortcuts') as HTMLButtonElement,
   btnTrayCustomize: document.getElementById('btn-tray-customize') as HTMLButtonElement,
   btnOpenTemplates: document.getElementById('btn-open-templates') as HTMLButtonElement,
   btnOpenJoin: document.getElementById('btn-open-join') as HTMLButtonElement,
@@ -69,14 +74,21 @@ const el = {
   btnToggleSubmissions: document.getElementById('btn-toggle-submissions') as HTMLButtonElement,
   btnLeaveParty: document.getElementById('btn-leave-party') as HTMLButtonElement,
 
+  statusStepSquares: document.getElementById('status-step-squares') as HTMLElement,
+  statusTelemetry: document.getElementById('status-telemetry') as HTMLElement,
+  btnCycleTheme: document.getElementById('btn-cycle-theme') as HTMLButtonElement,
+  btnStatusKeys: document.getElementById('btn-status-keys') as HTMLButtonElement,
+
+  eyebrowIndex: document.getElementById('eyebrow-index') as HTMLElement,
+  eyebrowPath: document.getElementById('eyebrow-path') as HTMLElement,
   sessionHeadingDisplay: document.getElementById('session-heading-display') as HTMLHeadingElement,
   sessionTitleInput: document.getElementById('session-title-input') as HTMLInputElement,
-  headerDiePill: document.getElementById('header-die-pill') as HTMLElement,
   categoryRail: document.getElementById('category-rail') as HTMLElement,
 
+  boardStepIndex: document.getElementById('board-step-index') as HTMLElement,
   boardHeading: document.getElementById('board-heading') as HTMLHeadingElement,
   categoryNameInput: document.getElementById('category-name-input') as HTMLInputElement,
-  boardSubtitle: document.getElementById('board-subtitle') as HTMLElement,
+  boardSlotMeter: document.getElementById('board-slot-meter') as HTMLElement,
   btnRemoveCategory: document.getElementById('btn-remove-category') as HTMLButtonElement,
 
   addOptionForm: document.getElementById('add-option-form') as HTMLFormElement,
@@ -84,6 +96,7 @@ const el = {
   btnAddOption: document.getElementById('btn-add-option') as HTMLButtonElement,
   submissionNotice: document.getElementById('submission-notice') as HTMLElement,
   rollTable: document.getElementById('roll-table') as HTMLOListElement,
+  extraFaceControls: document.getElementById('extra-face-controls') as HTMLElement,
   extraFaceSummary: document.getElementById('extra-face-summary') as HTMLElement,
   btnRuleReroll: document.getElementById('btn-rule-reroll') as HTMLButtonElement,
   btnRuleWild: document.getElementById('btn-rule-wild') as HTMLButtonElement,
@@ -92,7 +105,7 @@ const el = {
   trayDieDesc: document.getElementById('tray-die-desc') as HTMLElement,
   btnModeVirtual: document.getElementById('btn-mode-virtual') as HTMLButtonElement,
   btnModePhysical: document.getElementById('btn-mode-physical') as HTMLButtonElement,
-  diceStage: document.getElementById('dice-stage') as HTMLElement,
+  diceStage: document.getElementById('dice-stage') as HTMLButtonElement,
   diceActor: document.getElementById('dice-actor') as HTMLElement,
   outcomeBanner: document.getElementById('outcome-banner') as HTMLElement,
   outcomeKicker: document.getElementById('outcome-kicker') as HTMLElement,
@@ -106,14 +119,19 @@ const el = {
   physicalControls: document.getElementById('physical-controls') as HTMLElement,
   physicalDieName: document.getElementById('physical-die-name') as HTMLElement,
   physicalNumberGrid: document.getElementById('physical-number-grid') as HTMLElement,
+  physicalHoverPreview: document.getElementById('physical-hover-preview') as HTMLElement,
   physicalCustomForm: document.getElementById('physical-custom-form') as HTMLFormElement,
   physicalNumberInput: document.getElementById('physical-number-input') as HTMLInputElement,
+  btnNextStepPhysical: document.getElementById('btn-next-step-physical') as HTMLButtonElement,
   guestTrayHint: document.getElementById('guest-tray-hint') as HTMLElement,
 
   verdictCard: document.getElementById('verdict-card') as HTMLElement,
   verdictList: document.getElementById('verdict-list') as HTMLUListElement,
   btnCopyVerdict: document.getElementById('btn-copy-verdict') as HTMLButtonElement,
   btnResetRolls: document.getElementById('btn-reset-rolls') as HTMLButtonElement,
+
+  studioDialog: document.getElementById('studio-dialog') as HTMLDialogElement,
+  shortcutsDialog: document.getElementById('shortcuts-dialog') as HTMLDialogElement,
 
   startPartyDialog: document.getElementById('start-party-dialog') as HTMLDialogElement,
   startPartyForm: document.getElementById('start-party-form') as HTMLFormElement,
@@ -154,6 +172,8 @@ let activeShuffleInterval: number | null = null;
 let activeRollTimeout: number | null = null;
 let titleSyncTimer: number | null = null;
 let catNameSyncTimer: number | null = null;
+
+const ambientCanvas = initAmbientCanvas(el.ambientCanvas);
 
 function createDefaultSoloState(): SoloBoardState {
   const starter = ROLL_TEMPLATES[0];
@@ -247,6 +267,11 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+function triggerDieBurst(): void {
+  const rect = el.diceStage.getBoundingClientRect();
+  ambientCanvas.triggerBurst(rect.left + rect.width / 2, rect.top + rect.height / 2);
+}
+
 // --- Screen Reader Announcements & Accessible Popover Toasts ---
 function announce(text: string): void {
   const docWithAria = document as Document & {
@@ -270,6 +295,18 @@ function showToast(message: string, tone: 'info' | 'error' = 'info'): void {
   announce(message);
   // Modern Web Guidance: do not surface toasts behind an open modal dialog
   if (isAnyModalOpen()) return;
+
+  // Replace existing active toast so notifications stay tidy
+  el.toastRegion.querySelectorAll<HTMLElement>('.toast').forEach((existing) => {
+    try {
+      if (typeof existing.hidePopover === 'function' && existing.matches(':popover-open')) {
+        existing.hidePopover();
+      }
+    } catch {
+      // ignore
+    }
+    existing.remove();
+  });
 
   const toast = document.createElement('div');
   const id = `toast-${crypto.randomUUID().slice(0, 8)}`;
@@ -318,11 +355,11 @@ function showToast(message: string, tone: 'info' | 'error' = 'info'): void {
     if (!toast.contains(document.activeElement)) {
       dismiss();
     }
-  }, 4200);
+  }, 3600);
 
   toast.addEventListener('focusin', () => window.clearTimeout(hideTimer));
   toast.addEventListener('focusout', () => {
-    hideTimer = window.setTimeout(dismiss, 2400);
+    hideTimer = window.setTimeout(dismiss, 2200);
   });
 }
 
@@ -354,9 +391,10 @@ function setupDialogs(): void {
 // --- Render Sound Button ---
 function renderSoundButton(): void {
   const muted = soundEngine.isMuted();
-  el.soundIcon.textContent = muted ? '🔇' : '🔊';
+  el.soundIconOn.toggleAttribute('hidden', muted);
+  el.soundIconOff.toggleAttribute('hidden', !muted);
   el.btnSoundToggle.setAttribute('aria-pressed', String(!muted));
-  el.btnSoundToggle.title = muted ? 'Unmute dice sounds' : 'Mute dice sounds';
+  el.btnSoundToggle.title = muted ? 'Unmute dice sounds (M)' : 'Mute dice sounds (M)';
 }
 
 // --- Dice Animation Engine ---
@@ -387,10 +425,8 @@ function playRollAnimation(outcome: RollOutcome): void {
       appearance,
     });
     soundEngine.playLand(outcome.status);
-    renderOutcomeBanner(outcome);
-    renderRollTable();
-    renderVerdict();
-    renderCategoryRail();
+    if (outcome.status !== 'reroll') triggerDieBurst();
+    render();
     announce(buildRollAnnouncement(outcome));
     return;
   }
@@ -398,16 +434,15 @@ function playRollAnimation(outcome: RollOutcome): void {
   isAnimatingRoll = true;
   el.outcomeBanner.hidden = true;
   el.btnRollVirtual.disabled = true;
+  el.diceStage.disabled = true;
   el.diceStage.classList.remove('is-landed');
-  // Force reflow so rapid consecutive rolls re-trigger keyframes cleanly
   void el.diceStage.offsetWidth;
   el.diceStage.classList.add('is-rolling');
 
   soundEngine.playRattle();
 
-  // Rapidly shuffle displayed face values while tumbling across the felt
   let ticks = 0;
-  const maxTicks = 15;
+  const maxTicks = 14;
   activeShuffleInterval = window.setInterval(() => {
     ticks += 1;
     const tempVal = rollSecureInt(1, outcome.dieSides);
@@ -434,9 +469,10 @@ function playRollAnimation(outcome: RollOutcome): void {
     });
 
     soundEngine.playLand(outcome.status);
+    if (outcome.status !== 'reroll') triggerDieBurst();
     render();
     announce(buildRollAnnouncement(outcome));
-  }, 1200);
+  }, 1150);
 }
 
 function buildRollAnnouncement(outcome: RollOutcome): string {
@@ -458,7 +494,7 @@ function renderOutcomeBanner(result: RollOutcome | null): void {
 
   el.outcomeBanner.hidden = false;
   el.outcomeBanner.dataset.status = result.status;
-  const modeNote = result.mode === 'physical' ? 'In-person roll' : 'Virtual roll';
+  const modeNote = result.mode === 'physical' ? 'In-person' : 'Virtual';
   el.outcomeKicker.textContent = `${modeNote} · Rolled ${result.rolledNumber} on ${result.dieType}`;
 
   if (result.status === 'option' && result.winningOptionText) {
@@ -469,14 +505,14 @@ function renderOutcomeBanner(result: RollOutcome | null): void {
     el.outcomeMeta.textContent = `Face ${result.rolledNumber} is an extra slot on this ${result.dieType}.`;
   } else {
     el.outcomeWinner.textContent = 'Re-roll!';
-    el.outcomeMeta.textContent = `Face ${result.rolledNumber} is an extra slot — give it another roll.`;
+    el.outcomeMeta.textContent = `Face ${result.rolledNumber} is an extra slot — roll again.`;
   }
 }
 
 function renderPartyBar(): void {
   if (!partyState || !partyYou) {
     el.partyBar.hidden = true;
-    el.sessionModeLabel.textContent = 'Solo Table';
+    el.sessionModeLabel.textContent = 'solo';
     el.btnStartParty.hidden = false;
     el.btnOpenJoin.hidden = false;
     el.btnOpenTemplates.hidden = false;
@@ -489,9 +525,9 @@ function renderPartyBar(): void {
   el.btnOpenTemplates.hidden = !partyYou.isHost;
 
   el.sessionModeLabel.textContent = partyYou.isHost
-    ? `Party Host · ${partyState.code}`
-    : `Party Guest · ${partyState.code}`;
-  el.partyRoleTag.textContent = partyYou.isHost ? 'HOSTING' : 'JOINED';
+    ? `host · ${partyState.code}`
+    : `guest · ${partyState.code}`;
+  el.partyRoleTag.textContent = partyYou.isHost ? 'HOST' : 'JOINED';
   el.partyCodeDisplay.textContent = partyState.code;
 
   el.partyConnectionStatus.dataset.state = partyConnStatus;
@@ -504,7 +540,6 @@ function renderPartyBar(): void {
           ? 'Connecting…'
           : 'Offline';
 
-  // Render participant chips
   el.partyParticipants.innerHTML = '';
   for (const p of partyState.participants) {
     const chip = document.createElement('span');
@@ -522,8 +557,38 @@ function renderPartyBar(): void {
     el.btnLeaveParty.textContent = 'End Party';
   } else {
     el.btnToggleSubmissions.hidden = true;
-    el.btnLeaveParty.textContent = 'Leave Party';
+    el.btnLeaveParty.textContent = 'Leave';
   }
+}
+
+function renderStatusStrip(): void {
+  const board = getActiveBoard();
+  const cat = getActiveCategory();
+  const canEdit = canControlFlow();
+  const die = selectDieForCount(cat.options.length);
+  const extraCount = cat.options.length >= 2 ? Math.max(0, die.sides - cat.options.length) : 0;
+
+  el.statusStepSquares.innerHTML = '';
+  board.categories.forEach((step, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    const isRolled = Boolean(step.result && step.result.status !== 'reroll');
+    btn.className = `ws-square${isRolled ? ' is-rolled' : ''}`;
+    btn.textContent = String(idx + 1);
+    btn.title = `${idx + 1}. ${step.name}${isRolled ? ' (rolled)' : ''}`;
+    if (step.id === board.activeCategoryId) {
+      btn.setAttribute('aria-current', 'step');
+    }
+    btn.disabled = !canEdit && step.id !== board.activeCategoryId;
+    btn.addEventListener('click', () => {
+      if (canEdit) selectCategory(step.id);
+    });
+    el.statusStepSquares.appendChild(btn);
+  });
+
+  const optLabel = `${cat.options.length} ${cat.options.length === 1 ? 'option' : 'options'}`;
+  const extraPart = extraCount > 0 ? ` · ${extraCount} extra` : '';
+  el.statusTelemetry.textContent = `${die.name} · ${optLabel}${extraPart}`;
 }
 
 function renderCategoryRail(): void {
@@ -541,7 +606,7 @@ function renderCategoryRail(): void {
 
     const num = document.createElement('span');
     num.className = 'category-tab-num';
-    num.textContent = `${idx + 1}.`;
+    num.textContent = String(idx + 1);
 
     const name = document.createElement('span');
     name.textContent = cat.name;
@@ -580,21 +645,28 @@ function renderRollTable(): void {
   const cat = getActiveCategory();
   const die = selectDieForCount(cat.options.length);
   const canHostEdit = canControlFlow();
+  const extraCount = cat.options.length >= 2 ? Math.max(0, die.sides - cat.options.length) : 0;
+
+  // Update board header slot meter & contextual extra-faces footer
+  el.boardSlotMeter.textContent = `${cat.options.length} / ${die.sides}`;
+  el.extraFaceControls.dataset.hasExtra = String(extraCount > 0);
+  el.extraFaceSummary.textContent =
+    extraCount > 0
+      ? `${extraCount} extra ${extraCount === 1 ? 'face' : 'faces'} on ${die.name}:`
+      : `All ${die.sides} faces filled on ${die.name}`;
 
   el.rollTable.innerHTML = '';
 
   if (cat.options.length === 0) {
     const empty = document.createElement('li');
     empty.className = 'empty-options-state';
-    empty.textContent =
-      'No options yet. Add at least 2 options above and we will automatically pick the right RPG die!';
+    empty.textContent = 'No options yet — add 2+ options above to auto-select a die.';
     el.rollTable.appendChild(empty);
     return;
   }
 
   const winningNum = !isAnimatingRoll && cat.result ? cat.result.rolledNumber : null;
 
-  // Render actual option rows (1..options.length)
   cat.options.forEach((opt, idx) => {
     const faceNumber = idx + 1;
     const isWinner = winningNum === faceNumber;
@@ -604,7 +676,7 @@ function renderRollTable(): void {
 
     const badge = document.createElement('span');
     badge.className = 'roll-face-num';
-    badge.textContent = String(faceNumber);
+    badge.textContent = String(faceNumber).padStart(2, '0');
 
     const body = document.createElement('div');
     body.className = 'roll-row-body';
@@ -617,7 +689,7 @@ function renderRollTable(): void {
     if (isInParty()) {
       const authorEl = document.createElement('span');
       authorEl.className = 'roll-row-author';
-      authorEl.textContent = `Added by ${opt.addedBy}`;
+      authorEl.textContent = `by ${opt.addedBy}`;
       body.appendChild(authorEl);
     }
 
@@ -643,8 +715,6 @@ function renderRollTable(): void {
     el.rollTable.appendChild(li);
   });
 
-  // Render extra die faces when options < die.sides (for up to d20 directly; summary row for d100)
-  const extraCount = die.sides - cat.options.length;
   if (extraCount > 0 && cat.options.length >= 2) {
     const extraLabel = formatExtraFaceLabel(board.extraFaceRule);
     if (die.sides <= 20) {
@@ -655,7 +725,7 @@ function renderRollTable(): void {
 
         const badge = document.createElement('span');
         badge.className = 'roll-face-num';
-        badge.textContent = String(face);
+        badge.textContent = String(face).padStart(2, '0');
 
         const body = document.createElement('div');
         body.className = 'roll-row-body';
@@ -691,17 +761,22 @@ function renderTray(): void {
   const die = selectDieForCount(cat.options.length);
   const canHost = canControlFlow();
   const hasEnough = cat.options.length >= 2;
+  const currentIndex = board.categories.findIndex((c) => c.id === cat.id);
+  const hasNext = currentIndex >= 0 && currentIndex < board.categories.length - 1;
+  const showNextStep = Boolean(hasNext && cat.result && cat.result.status !== 'reroll');
 
-  el.headerDiePill.innerHTML = `Auto Die: <strong>${die.name}</strong>`;
   el.trayDieBadge.textContent = die.name;
-  el.trayDieDesc.textContent = `${die.shapeName} · ${cat.options.length} ${cat.options.length === 1 ? 'option' : 'options'}`;
+  el.trayDieDesc.textContent = `${die.shapeName} · ${cat.options.length} ${cat.options.length === 1 ? 'opt' : 'opts'}`;
 
   el.btnModeVirtual.setAttribute('aria-pressed', String(board.rollMode === 'virtual'));
   el.btnModePhysical.setAttribute('aria-pressed', String(board.rollMode === 'physical'));
   el.btnModeVirtual.disabled = !canHost;
   el.btnModePhysical.disabled = !canHost;
 
-  // Render static die when not mid-tumble
+  // Allow clicking directly on the die in virtual mode
+  const canClickDie = canHost && board.rollMode === 'virtual' && hasEnough && !isAnimatingRoll;
+  el.diceStage.disabled = !canClickDie;
+
   if (!isAnimatingRoll) {
     const result = cat.result;
     const displayFace = result ? result.rolledNumber : die.name.toUpperCase();
@@ -712,7 +787,11 @@ function renderTray(): void {
           ? 'wild'
           : 'reroll'
       : null;
-    el.diceActor.innerHTML = renderDieSvg(die.type, displayFace, { highlight, appearance });
+    el.diceActor.innerHTML = renderDieSvg(die.type, displayFace, {
+      highlight,
+      appearance,
+      size: 136,
+    });
   }
 
   renderOutcomeBanner(cat.result);
@@ -722,8 +801,8 @@ function renderTray(): void {
     el.physicalControls.hidden = true;
     el.guestTrayHint.hidden = false;
     el.guestTrayHint.textContent = board.submissionsOpen
-      ? 'Submit your ideas on the board — the host will roll the die live for everyone!'
-      : 'Submissions are locked — watch the felt tray for the host’s roll!';
+      ? 'Submit options on the board — the host rolls live for everyone.'
+      : 'Submissions locked — watching the host’s roll.';
     return;
   }
 
@@ -738,15 +817,13 @@ function renderTray(): void {
       : cat.result
         ? `Re-roll ${die.name}`
         : `Roll ${die.name}`;
-
-    // Show "Next Step" shortcut if multi-step and current step has a settled roll
-    const currentIndex = board.categories.findIndex((c) => c.id === cat.id);
-    const hasNext = currentIndex >= 0 && currentIndex < board.categories.length - 1;
-    el.btnNextStep.hidden = !(hasNext && cat.result && cat.result.status !== 'reroll');
+    el.btnNextStep.hidden = !showNextStep;
   } else {
     el.virtualControls.hidden = true;
     el.physicalControls.hidden = false;
     el.physicalDieName.textContent = die.name;
+    el.physicalHoverPreview.textContent = '';
+    el.btnNextStepPhysical.hidden = !showNextStep;
 
     if (!hasEnough) {
       el.physicalNumberGrid.innerHTML = '';
@@ -763,11 +840,24 @@ function renderTray(): void {
         btn.type = 'button';
         const isExtra = n > cat.options.length;
         const isSelected = cat.result?.rolledNumber === n;
+        const previewText = isExtra
+          ? `${n} → ${formatExtraFaceLabel(board.extraFaceRule)}`
+          : `${n} → ${cat.options[n - 1].text}`;
         btn.className = `phys-num-btn${isExtra ? ' is-extra' : ''}${isSelected ? ' is-selected' : ''}`;
         btn.textContent = String(n);
-        btn.title = isExtra
-          ? `${n}: ${formatExtraFaceLabel(board.extraFaceRule)}`
-          : `${n}: ${cat.options[n - 1].text}`;
+        btn.title = previewText;
+        btn.addEventListener('pointerenter', () => {
+          el.physicalHoverPreview.textContent = previewText;
+        });
+        btn.addEventListener('focus', () => {
+          el.physicalHoverPreview.textContent = previewText;
+        });
+        btn.addEventListener('pointerleave', () => {
+          el.physicalHoverPreview.textContent = '';
+        });
+        btn.addEventListener('blur', () => {
+          el.physicalHoverPreview.textContent = '';
+        });
         btn.addEventListener('click', () => submitPhysicalRoll(cat.id, n));
         el.physicalNumberGrid.appendChild(btn);
       }
@@ -781,6 +871,7 @@ function renderTray(): void {
 
 function renderVerdict(): void {
   const board = getActiveBoard();
+  const canEdit = canControlFlow();
   const rolledCats = board.categories.filter((c) => c.result !== null);
 
   if (rolledCats.length === 0) {
@@ -789,16 +880,24 @@ function renderVerdict(): void {
   }
 
   el.verdictCard.hidden = false;
-  el.btnResetRolls.hidden = !canControlFlow();
+  el.btnResetRolls.hidden = !canEdit;
   el.verdictList.innerHTML = '';
 
-  for (const cat of board.categories) {
+  board.categories.forEach((cat, idx) => {
     const li = document.createElement('li');
     li.className = 'verdict-item';
 
+    const rowBtn = document.createElement('button');
+    rowBtn.type = 'button';
+    rowBtn.className = 'verdict-item-btn';
+    rowBtn.disabled = !canEdit;
+    rowBtn.addEventListener('click', () => {
+      if (canEdit) selectCategory(cat.id);
+    });
+
     const catSpan = document.createElement('span');
     catSpan.className = 'verdict-cat';
-    catSpan.textContent = cat.name;
+    catSpan.textContent = `${String(idx + 1).padStart(2, '0')} ${cat.name}`;
 
     const pickSpan = document.createElement('span');
     pickSpan.className = 'verdict-pick';
@@ -807,28 +906,45 @@ function renderVerdict(): void {
       pickSpan.textContent = cat.result.winningOptionText ?? '—';
       const rollTag = document.createElement('span');
       rollTag.className = 'verdict-roll-tag';
-      rollTag.textContent = `(${cat.result.dieType}: ${cat.result.rolledNumber})`;
+      rollTag.textContent = `${cat.result.dieType}:${cat.result.rolledNumber}`;
       pickSpan.appendChild(rollTag);
     } else {
-      pickSpan.textContent = 'Not rolled yet';
+      pickSpan.textContent = 'pending';
       pickSpan.style.color = 'var(--ink-muted)';
       pickSpan.style.fontWeight = '500';
+      pickSpan.style.fontFamily = 'var(--font-mono)';
+      pickSpan.style.fontSize = '0.76rem';
     }
 
-    li.append(catSpan, pickSpan);
+    rowBtn.append(catSpan, pickSpan);
+    li.appendChild(rowBtn);
     el.verdictList.appendChild(li);
-  }
+  });
 }
 
 function render(): void {
   const board = getActiveBoard();
   const cat = getActiveCategory();
   const canHost = canControlFlow();
+  const activeIdx = Math.max(
+    0,
+    board.categories.findIndex((c) => c.id === cat.id),
+  );
+  const stepNumFormatted = String(activeIdx + 1).padStart(2, '0');
+
+  el.eyebrowIndex.textContent = stepNumFormatted;
+  el.eyebrowPath.textContent =
+    board.categories.length > 1
+      ? `~/table/step-${activeIdx + 1}-of-${board.categories.length}`
+      : isInParty()
+        ? `~/party/${partyState?.code.toLowerCase()}`
+        : '~/table';
+  el.boardStepIndex.textContent = stepNumFormatted;
 
   renderSoundButton();
   renderPartyBar();
+  renderStatusStrip();
 
-  // Title editing vs read-only heading for party guests
   if (canHost) {
     el.sessionTitleInput.hidden = false;
     el.sessionHeadingDisplay.hidden = true;
@@ -841,7 +957,6 @@ function render(): void {
     el.sessionHeadingDisplay.textContent = board.title;
   }
 
-  // Category name editing vs read-only
   if (canHost) {
     el.categoryNameInput.hidden = false;
     el.boardHeading.hidden = true;
@@ -856,7 +971,6 @@ function render(): void {
     el.btnRemoveCategory.hidden = true;
   }
 
-  // Submission open/locked UI
   const canAdd = canHost || board.submissionsOpen;
   el.newOptionInput.disabled = !canAdd;
   el.btnAddOption.disabled = !canAdd;
@@ -865,12 +979,11 @@ function render(): void {
     el.submissionNotice.textContent = 'Submissions are locked by the host while rolling.';
   } else if (isInParty() && !canHost) {
     el.submissionNotice.hidden = false;
-    el.submissionNotice.textContent = `Submissions are open! Add your suggestions for “${cat.name}”.`;
+    el.submissionNotice.textContent = `Submissions open — add your suggestions for “${cat.name}”.`;
   } else {
     el.submissionNotice.hidden = true;
   }
 
-  // Extra faces rule toggle
   el.btnRuleReroll.setAttribute('aria-pressed', String(board.extraFaceRule === 'reroll'));
   el.btnRuleWild.setAttribute('aria-pressed', String(board.extraFaceRule === 'wild'));
   el.btnRuleReroll.disabled = !canHost;
@@ -927,6 +1040,7 @@ function renameCategory(categoryId: string, name: string): void {
     cat.name = clean;
     saveSoloState();
     renderCategoryRail();
+    renderStatusStrip();
     renderVerdict();
   }
 }
@@ -954,6 +1068,22 @@ function selectCategory(categoryId: string): void {
     soloState.activeCategoryId = categoryId;
     saveSoloState();
     render();
+  }
+}
+
+function goNextStep(): void {
+  const board = getActiveBoard();
+  const idx = board.categories.findIndex((c) => c.id === board.activeCategoryId);
+  if (idx >= 0 && idx < board.categories.length - 1) {
+    selectCategory(board.categories[idx + 1].id);
+  }
+}
+
+function goPrevStep(): void {
+  const board = getActiveBoard();
+  const idx = board.categories.findIndex((c) => c.id === board.activeCategoryId);
+  if (idx > 0) {
+    selectCategory(board.categories[idx - 1].id);
   }
 }
 
@@ -1018,6 +1148,9 @@ function setExtraFaceRule(rule: ExtraFaceRule): void {
 }
 
 function triggerVirtualRoll(): void {
+  if (!canControlFlow() || isAnimatingRoll) return;
+  const board = getActiveBoard();
+  if (board.rollMode !== 'virtual') return;
   const cat = getActiveCategory();
   if (cat.options.length < 2) {
     showToast('Add at least 2 options before rolling.', 'error');
@@ -1155,7 +1288,6 @@ function leavePartyLocal(notifyServerEnd: boolean): void {
   partyConnStatus = 'disconnected';
   clearPartyCredentials();
 
-  // Clean ?join= query param from address bar
   if (window.location.search.includes('join=')) {
     window.history.replaceState({}, '', window.location.pathname);
   }
@@ -1173,7 +1305,7 @@ async function openShareDialog(): Promise<void> {
   try {
     const svg = renderSVG(shareUrl, {
       border: 1,
-      blackColor: '#231D17',
+      blackColor: '#1E1812',
       whiteColor: '#FFFFFF',
     });
     el.shareQrContainer.innerHTML = svg;
@@ -1209,13 +1341,45 @@ function populateTemplatesDialog(): void {
   }
 }
 
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return (
+    tag === 'INPUT' ||
+    tag === 'TEXTAREA' ||
+    tag === 'SELECT' ||
+    target.isContentEditable
+  );
+}
+
 // --- Event Listeners ---
-function bindEvents(): void {
+function bindEvents(studio: ReturnType<typeof initStudioCustomizer>): void {
+  // Sticky header bottom hairline on scroll
+  const syncHeaderScroll = () => {
+    el.siteHeader.classList.toggle('is-scrolled', window.scrollY > 4);
+  };
+  syncHeaderScroll();
+  window.addEventListener('scroll', syncHeaderScroll, { passive: true });
+
   el.btnSoundToggle.addEventListener('click', () => {
     const muted = soundEngine.toggleMute();
     renderSoundButton();
-    showToast(muted ? 'Dice sound effects muted.' : 'Dice sound effects enabled.');
+    showToast(muted ? 'Sound effects muted.' : 'Sound effects enabled.');
   });
+
+  el.btnOpenStudio.addEventListener('click', () => studio.toggle());
+  el.btnTrayCustomize.addEventListener('click', () => studio.open('dice'));
+  el.btnCycleTheme.addEventListener('click', () => studio.cycleTheme(1));
+
+  const openShortcuts = () => {
+    if (el.shortcutsDialog.open) {
+      el.shortcutsDialog.close();
+    } else {
+      el.shortcutsDialog.showModal();
+    }
+  };
+  el.btnOpenShortcuts.addEventListener('click', openShortcuts);
+  el.btnStatusKeys.addEventListener('click', openShortcuts);
 
   el.btnOpenTemplates.addEventListener('click', () => {
     el.templatesDialog.showModal();
@@ -1337,7 +1501,7 @@ function bindEvents(): void {
       const clientId = crypto.randomUUID();
       el.joinDialog.close();
       connectToParty({ code, name, clientId });
-      showToast(`Joined party ${code} as ${name}!`);
+      showToast(`Joined party ${code} as ${name}.`);
     } catch {
       el.joinError.textContent = 'Network error checking room code. Please try again.';
       el.joinError.hidden = false;
@@ -1373,10 +1537,10 @@ function bindEvents(): void {
   el.btnLeaveParty.addEventListener('click', () => {
     const wasHost = Boolean(partyYou?.isHost);
     leavePartyLocal(wasHost);
-    showToast(wasHost ? 'Party ended. Returned to your solo table.' : 'Left the party room.');
+    showToast(wasHost ? 'Party ended. Returned to solo table.' : 'Left the party room.');
   });
 
-  // Title & Category Inline Editing (debounced for party sync)
+  // Title & Category Inline Editing
   el.sessionTitleInput.addEventListener('input', () => {
     const val = el.sessionTitleInput.value;
     if (!isInParty()) {
@@ -1439,24 +1603,17 @@ function bindEvents(): void {
     el.newOptionInput.focus();
   });
 
-  // Extra Face Rule Controls
+  // Extra Face Rule & Roll Mode Controls
   el.btnRuleReroll.addEventListener('click', () => setExtraFaceRule('reroll'));
   el.btnRuleWild.addEventListener('click', () => setExtraFaceRule('wild'));
-
-  // Roll Mode Controls
   el.btnModeVirtual.addEventListener('click', () => setRollMode('virtual'));
   el.btnModePhysical.addEventListener('click', () => setRollMode('physical'));
 
-  // Virtual Roll & Next Step
+  // Virtual Roll, Click-on-Die & Next Step
   el.btnRollVirtual.addEventListener('click', () => triggerVirtualRoll());
-
-  el.btnNextStep.addEventListener('click', () => {
-    const board = getActiveBoard();
-    const idx = board.categories.findIndex((c) => c.id === board.activeCategoryId);
-    if (idx >= 0 && idx < board.categories.length - 1) {
-      selectCategory(board.categories[idx + 1].id);
-    }
-  });
+  el.diceStage.addEventListener('click', () => triggerVirtualRoll());
+  el.btnNextStep.addEventListener('click', () => goNextStep());
+  el.btnNextStepPhysical.addEventListener('click', () => goNextStep());
 
   // Physical d100 Custom Form
   el.physicalCustomForm.addEventListener('submit', (event) => {
@@ -1478,7 +1635,7 @@ function bindEvents(): void {
     ];
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
-      showToast('Copied rolled picks to clipboard!');
+      showToast('Copied rolled picks to clipboard.');
     } catch {
       showToast('Could not access clipboard.', 'error');
     }
@@ -1488,23 +1645,110 @@ function bindEvents(): void {
     resetAllRolls();
     showToast('Cleared all rolled results.');
   });
+
+  // Global Keyboard-First Shortcuts (inspired by aprescyber.com)
+  document.addEventListener('keydown', (event) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (isEditableTarget(event.target)) return;
+
+    const key = event.key;
+
+    // Allow theme cycling even while Studio drawer is open
+    if (key === 't' || key === 'T') {
+      const openDialog = document.querySelector('dialog[open]');
+      if (!openDialog || openDialog === el.studioDialog) {
+        event.preventDefault();
+        studio.cycleTheme(event.shiftKey ? -1 : 1);
+      }
+      return;
+    }
+
+    if (key === '?') {
+      event.preventDefault();
+      if (!isAnyModalOpen() || el.shortcutsDialog.open) {
+        openShortcuts();
+      }
+      return;
+    }
+
+    if (key === 'p' || key === 'P') {
+      if (!isAnyModalOpen() || el.studioDialog.open) {
+        event.preventDefault();
+        studio.toggle();
+      }
+      return;
+    }
+
+    // Remaining shortcuts apply only when no modal dialog is open
+    if (isAnyModalOpen()) return;
+
+    if (key === 'r' || key === 'R') {
+      event.preventDefault();
+      triggerVirtualRoll();
+      return;
+    }
+
+    if (key === ' ' && !(event.target instanceof HTMLButtonElement)) {
+      event.preventDefault();
+      triggerVirtualRoll();
+      return;
+    }
+
+    if (key === 'm' || key === 'M') {
+      event.preventDefault();
+      const muted = soundEngine.toggleMute();
+      renderSoundButton();
+      showToast(muted ? 'Sound effects muted.' : 'Sound effects enabled.');
+      return;
+    }
+
+    if (key === '[') {
+      if (canControlFlow()) {
+        event.preventDefault();
+        goPrevStep();
+      }
+      return;
+    }
+
+    if (key === ']') {
+      if (canControlFlow()) {
+        event.preventDefault();
+        goNextStep();
+      }
+      return;
+    }
+
+    if (/^[1-9]$/.test(key) && canControlFlow()) {
+      const board = getActiveBoard();
+      const targetIdx = Number.parseInt(key, 10) - 1;
+      if (board.categories[targetIdx]) {
+        event.preventDefault();
+        selectCategory(board.categories[targetIdx].id);
+      }
+    }
+  });
 }
 
 // --- Bootstrap ---
 function init(): void {
   applyAppearanceToDocument(appearance);
+  ambientCanvas.refreshPalette();
   setupDialogs();
   populateTemplatesDialog();
+
   const studio = initStudioCustomizer({
     getAppearance: () => appearance,
     setAppearance: (next) => {
       appearance = next;
+      ambientCanvas.refreshPalette();
       renderTray();
     },
+    onThemeCycled: (theme) => {
+      showToast(`Theme: ${theme.name}`);
+    },
   });
-  el.btnOpenStudio.addEventListener('click', () => studio.open());
-  el.btnTrayCustomize.addEventListener('click', () => studio.open());
-  bindEvents();
+
+  bindEvents(studio);
   render();
 
   // Check for direct invite link: /?join=CODE or /join/CODE
@@ -1528,7 +1772,6 @@ function init(): void {
       el.joinNameInput.focus();
     }
   } else if (existingCreds) {
-    // Reconnect seamlessly after refresh
     connectToParty(existingCreds);
   }
 }

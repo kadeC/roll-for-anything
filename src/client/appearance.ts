@@ -37,7 +37,7 @@ export interface ThemeMeta {
   name: string;
   mode: 'light' | 'dark';
   tagline: string;
-  swatches: [string, string, string];
+  swatches: [string, string, string, string, string];
 }
 
 export interface BackgroundMeta {
@@ -60,36 +60,36 @@ export const THEMES: readonly ThemeMeta[] = [
     id: 'walnut-atelier',
     name: 'Walnut Atelier',
     mode: 'light',
-    tagline: 'Warm letterpress cream, walnut wood & heritage green felt',
-    swatches: ['#FAF6EE', '#D94826', '#1C3A2E'],
+    tagline: 'Warm letterpress cream, walnut trim & heritage green felt',
+    swatches: ['#FAF6EE', '#FFFDF9', '#C9BBA4', '#D94826', '#1C3A2E'],
   },
   {
     id: 'obsidian-lounge',
     name: 'Obsidian Lounge',
     mode: 'dark',
     tagline: 'Smoked charcoal slate, brushed brass & emerald casino baize',
-    swatches: ['#14171B', '#E2A84B', '#132C24'],
+    swatches: ['#111419', '#191E26', '#3D4655', '#E0A342', '#132D25'],
   },
   {
     id: 'kyoto-matcha',
     name: 'Kyoto Matcha',
     mode: 'light',
     tagline: 'Washi alabaster, ceremonial matcha & warm persimmon',
-    swatches: ['#F4F6F1', '#3E7A55', '#D65A31'],
+    swatches: ['#F3F6F0', '#FBFCF9', '#B2C3AD', '#3D7A55', '#1E3529'],
   },
   {
     id: 'midnight-speakeasy',
     name: 'Midnight Speakeasy',
     mode: 'dark',
     tagline: 'Deep coastal slate, burnished copper & midnight velvet tray',
-    swatches: ['#0E1621', '#E07A47', '#132B3A'],
+    swatches: ['#0C141F', '#131E2D', '#354C6B', '#E07A47', '#112938'],
   },
   {
     id: 'terrazzo-diner',
     name: 'Terrazzo Diner',
     mode: 'light',
     tagline: 'Crisp porcelain, cobalt tile & warm terracotta felt',
-    swatches: ['#FCFBF8', '#2957BD', '#5C221B'],
+    swatches: ['#F8FAFC', '#FFFFFF', '#C3CCD8', '#1D4ED8', '#5C221B'],
   },
 ] as const;
 

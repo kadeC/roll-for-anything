@@ -10,6 +10,7 @@ import {
   THEMES,
   type AppearanceSettings,
   type DiceFinish,
+  type ThemeMeta,
 } from './appearance';
 import { renderDieSvg } from './dice-svg';
 import { soundEngine } from './sound';
@@ -17,18 +18,29 @@ import { soundEngine } from './sound';
 export interface StudioControllerOptions {
   getAppearance: () => AppearanceSettings;
   setAppearance: (next: AppearanceSettings) => void;
+  onThemeCycled?: (theme: ThemeMeta) => void;
 }
+
+export type StudioTabId = 'themes' | 'backdrops' | 'dice';
 
 const PREVIEW_DICE: readonly DieType[] = ['d20', 'd12', 'd10', 'd8', 'd6', 'd4', 'd2'];
 
 export function initStudioCustomizer(opts: StudioControllerOptions): {
-  open: () => void;
+  open: (initialTab?: StudioTabId) => void;
+  toggle: () => void;
+  cycleTheme: (direction?: 1 | -1) => ThemeMeta;
   refreshLabels: () => void;
 } {
   const studioDialog = document.getElementById('studio-dialog') as HTMLDialogElement;
   const previewBtn = document.getElementById('studio-preview-btn') as HTMLButtonElement;
   const previewDie = document.getElementById('studio-preview-die') as HTMLElement;
   const dieSwitcher = document.getElementById('studio-die-switcher') as HTMLElement;
+  const tabButtons = Array.from(
+    studioDialog.querySelectorAll<HTMLButtonElement>('[data-studio-tab]'),
+  );
+  const tabPanels = Array.from(
+    studioDialog.querySelectorAll<HTMLElement>('[data-studio-panel]'),
+  );
   const themeGrid = document.getElementById('studio-theme-grid') as HTMLElement;
   const bgGrid = document.getElementById('studio-bg-grid') as HTMLElement;
   const diceGrid = document.getElementById('studio-dice-grid') as HTMLElement;
@@ -39,11 +51,24 @@ export function initStudioCustomizer(opts: StudioControllerOptions): {
   const btnD6Pips = document.getElementById('btn-d6-pips') as HTMLButtonElement;
   const btnD6Numerals = document.getElementById('btn-d6-numerals') as HTMLButtonElement;
   const btnReset = document.getElementById('btn-reset-appearance') as HTMLButtonElement;
-  const studioDot = document.getElementById('studio-dot') as HTMLElement;
-  const trayStyleLabel = document.getElementById('tray-dice-style-label') as HTMLElement;
+  const studioDot = document.getElementById('studio-dot') as HTMLElement | null;
+  const statusThemeName = document.getElementById('status-theme-name') as HTMLElement | null;
 
+  let activeTab: StudioTabId = 'themes';
   let previewDieType: DieType = 'd20';
-  let previewValue: number = 20;
+  let previewValue = 20;
+
+  function setTab(tab: StudioTabId): void {
+    activeTab = tab;
+    for (const btn of tabButtons) {
+      const isSelected = btn.dataset.studioTab === tab;
+      btn.setAttribute('aria-selected', String(isSelected));
+      btn.tabIndex = isSelected ? 0 : -1;
+    }
+    for (const panel of tabPanels) {
+      panel.hidden = panel.dataset.studioPanel !== tab;
+    }
+  }
 
   function update(patch: Partial<AppearanceSettings>): void {
     const next: AppearanceSettings = { ...opts.getAppearance(), ...patch };
@@ -57,17 +82,26 @@ export function initStudioCustomizer(opts: StudioControllerOptions): {
     const app = opts.getAppearance();
     previewDie.innerHTML = renderDieSvg(previewDieType, previewValue, {
       appearance: app,
-      size: 108,
+      size: 92,
     });
   }
 
   function refreshLabels(): void {
     const app = opts.getAppearance();
+    const themeMeta = THEMES.find((t) => t.id === app.theme) ?? THEMES[0];
     const styleMeta = DICE_STYLES.find((d) => d.id === app.diceStyle) ?? DICE_STYLES[0];
-    trayStyleLabel.textContent =
-      app.diceStyle === 'custom' ? `Custom (${app.customDiceFinish})` : styleMeta.name;
-    studioDot.style.background =
-      app.diceStyle === 'custom' ? app.customDiceColor : styleMeta.previewBg;
+    if (studioDot) {
+      studioDot.style.background =
+        app.diceStyle === 'custom' ? app.customDiceColor : themeMeta.swatches[3];
+    }
+    if (statusThemeName) {
+      statusThemeName.textContent = themeMeta.name;
+    }
+    const trayStyleLabel = document.getElementById('tray-dice-style-label');
+    if (trayStyleLabel) {
+      trayStyleLabel.textContent =
+        app.diceStyle === 'custom' ? `Custom (${app.customDiceFinish})` : styleMeta.name;
+    }
   }
 
   function renderStudio(): void {
@@ -92,14 +126,30 @@ export function initStudioCustomizer(opts: StudioControllerOptions): {
       dieSwitcher.appendChild(btn);
     }
 
-    // Theme cards
+    // Theme cards with 5-chip palette strips (inspired by aprescyber.com's "Pick a run")
     themeGrid.innerHTML = '';
     for (const theme of THEMES) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'studio-option-card';
+      btn.className = 'studio-theme-row';
       btn.setAttribute('role', 'radio');
       btn.setAttribute('aria-checked', String(app.theme === theme.id));
+
+      const chipBar = document.createElement('span');
+      chipBar.className = 'palette-strip';
+      chipBar.setAttribute('aria-hidden', 'true');
+      chipBar.style.backgroundColor = theme.swatches[0];
+      const topRow = document.createElement('span');
+      topRow.className = 'palette-strip-top';
+      for (const hex of theme.swatches) {
+        const seg = document.createElement('span');
+        seg.style.backgroundColor = hex;
+        topRow.appendChild(seg);
+      }
+      const accentCorner = document.createElement('span');
+      accentCorner.className = 'palette-strip-accent';
+      accentCorner.style.backgroundColor = theme.swatches[3];
+      chipBar.append(topRow, accentCorner);
 
       const textWrap = document.createElement('span');
       textWrap.className = 'studio-card-text';
@@ -118,30 +168,23 @@ export function initStudioCustomizer(opts: StudioControllerOptions): {
       sub.textContent = theme.tagline;
 
       textWrap.append(title, sub);
-
-      const swatches = document.createElement('span');
-      swatches.className = 'swatch-trio';
-      swatches.setAttribute('aria-hidden', 'true');
-      for (const hex of theme.swatches) {
-        const dot = document.createElement('span');
-        dot.className = 'swatch-dot';
-        dot.style.backgroundColor = hex;
-        swatches.appendChild(dot);
-      }
-
-      btn.append(textWrap, swatches);
+      btn.append(chipBar, textWrap);
       btn.addEventListener('click', () => update({ theme: theme.id }));
       themeGrid.appendChild(btn);
     }
 
-    // Atmospheric Background cards
+    // Atmospheric Background tiles with live texture swatch previews
     bgGrid.innerHTML = '';
     for (const bg of BACKGROUNDS) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'studio-option-card';
+      btn.className = 'studio-bg-card';
       btn.setAttribute('role', 'radio');
       btn.setAttribute('aria-checked', String(app.background === bg.id));
+
+      const preview = document.createElement('span');
+      preview.className = `bg-preview-thumb bg-thumb-${bg.id}`;
+      preview.setAttribute('aria-hidden', 'true');
 
       const textWrap = document.createElement('span');
       textWrap.className = 'studio-card-text';
@@ -155,7 +198,7 @@ export function initStudioCustomizer(opts: StudioControllerOptions): {
       sub.textContent = bg.tagline;
 
       textWrap.append(title, sub);
-      btn.appendChild(textWrap);
+      btn.append(preview, textWrap);
       btn.addEventListener('click', () => update({ background: bg.id }));
       bgGrid.appendChild(btn);
     }
@@ -228,6 +271,24 @@ export function initStudioCustomizer(opts: StudioControllerOptions): {
     btnD6Numerals.setAttribute('aria-pressed', String(!app.d6UsePips));
   }
 
+  // Bind studio tab navigation (click + ArrowLeft/ArrowRight roving focus)
+  tabButtons.forEach((btn, idx) => {
+    btn.addEventListener('click', () => {
+      setTab(btn.dataset.studioTab as StudioTabId);
+    });
+    btn.addEventListener('keydown', (event) => {
+      if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+      event.preventDefault();
+      const nextIdx =
+        event.key === 'ArrowRight'
+          ? (idx + 1) % tabButtons.length
+          : (idx - 1 + tabButtons.length) % tabButtons.length;
+      const target = tabButtons[nextIdx];
+      setTab(target.dataset.studioTab as StudioTabId);
+      target.focus();
+    });
+  });
+
   // Bind one-time listeners
   previewBtn.addEventListener('click', () => {
     const spec = DIE_LADDER.find((d) => d.type === previewDieType);
@@ -274,12 +335,33 @@ export function initStudioCustomizer(opts: StudioControllerOptions): {
     update({ ...DEFAULT_APPEARANCE });
   });
 
+  setTab(activeTab);
   renderStudio();
 
   return {
-    open() {
+    open(initialTab?: StudioTabId) {
+      if (initialTab) setTab(initialTab);
       renderStudio();
-      studioDialog.showModal();
+      if (!studioDialog.open) {
+        studioDialog.showModal();
+      }
+    },
+    toggle() {
+      if (studioDialog.open) {
+        studioDialog.close();
+      } else {
+        renderStudio();
+        studioDialog.showModal();
+      }
+    },
+    cycleTheme(direction: 1 | -1 = 1): ThemeMeta {
+      const current = opts.getAppearance().theme;
+      const idx = THEMES.findIndex((t) => t.id === current);
+      const nextIndex = ((idx === -1 ? 0 : idx) + direction + THEMES.length) % THEMES.length;
+      const nextTheme = THEMES[nextIndex];
+      update({ theme: nextTheme.id });
+      opts.onThemeCycled?.(nextTheme);
+      return nextTheme;
     },
     refreshLabels,
   };
